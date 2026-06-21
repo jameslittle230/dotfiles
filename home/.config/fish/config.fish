@@ -1,9 +1,17 @@
 # Hardcoded to avoid spawning the brew Ruby process (~34ms) on every shell start.
-# Assumes Apple Silicon (/opt/homebrew). Update if running on Intel (/usr/local).
-set -gx HOMEBREW_PREFIX /opt/homebrew
-set -gx HOMEBREW_CELLAR /opt/homebrew/Cellar
-set -gx HOMEBREW_REPOSITORY /opt/homebrew
-fish_add_path --global --move --path /opt/homebrew/bin /opt/homebrew/sbin
+# macOS assumes Apple Silicon (/opt/homebrew); update if running on Intel (/usr/local).
+# Linux assumes Linuxbrew (/home/linuxbrew/.linuxbrew).
+if test (uname) = Darwin
+    set -gx HOMEBREW_PREFIX /opt/homebrew
+    set -gx HOMEBREW_CELLAR /opt/homebrew/Cellar
+    set -gx HOMEBREW_REPOSITORY /opt/homebrew
+    fish_add_path --global --move --path /opt/homebrew/bin /opt/homebrew/sbin
+else
+    set -gx HOMEBREW_PREFIX /home/linuxbrew/.linuxbrew
+    set -gx HOMEBREW_CELLAR /home/linuxbrew/.linuxbrew/Cellar
+    set -gx HOMEBREW_REPOSITORY /home/linuxbrew/.linuxbrew/Homebrew
+    fish_add_path --global --move --path /home/linuxbrew/.linuxbrew/bin /home/linuxbrew/.linuxbrew/sbin
+end
 
 # Prepend ~/.local/bin so it takes precedence over brew-installed binaries.
 # fish_add_path won't work here: it's a no-op if the path is already in $fish_user_paths,
