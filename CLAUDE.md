@@ -22,6 +22,7 @@ During active editing sessions, `dev.sh` can be run instead — it watches git-t
 | Git | `home/.gitconfig`, `home/.gitconfig.user`, `home/.gitignore`, `home/.git-commit-template` |
 | AeroSpace (window manager) | `home/.aerospace.toml` |
 | Claude Code | `home/.claude/settings.json` |
+| Ghostty | `home/.config/ghostty/config.ghostty` |
 | iTerm2 | `iterm2/com.googlecode.iterm2.plist` (not in `home/` — synced separately by `init.sh` via `defaults write`) |
 
 ## Machine-local overrides
