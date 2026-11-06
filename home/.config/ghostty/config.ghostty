@@ -1,0 +1,70 @@
+# Ghostty config mirroring the iTerm2 "Default" profile
+# (source: ~/Code/dotfiles/iterm2/com.googlecode.iterm2.plist)
+# Synced to ~/.config/ghostty by init.sh. Reload with Cmd+Shift+, — run `ghostty +show-config --default --docs` for all options.
+
+# --- Font -------------------------------------------------------------------
+# iTerm: BerkeleyMonoNF 14, ligatures on, bold + italic fonts enabled
+font-family = BerkeleyMono Nerd Font
+font-size = 14
+# Tighten horizontal tracking slightly
+adjust-cell-width = -3%
+
+# --- Colors (iTerm "One Dark" preset) ---------------------------------------
+background = #21252b
+foreground = #abb2bf
+
+palette = 0=#21252b
+palette = 1=#e06c75
+palette = 2=#98c379
+palette = 3=#e5c07b
+palette = 4=#61afef
+palette = 5=#c678dd
+palette = 6=#56b6c2
+palette = 7=#abb2bf
+palette = 8=#767676
+palette = 9=#e06c75
+palette = 10=#98c379
+palette = 11=#e5c07b
+palette = 12=#61afef
+palette = 13=#c678dd
+palette = 14=#56b6c2
+palette = 15=#abb2bf
+
+selection-background = #323844
+selection-foreground = #abb2bf
+
+# iTerm: "Use bright colors for bold text"
+bold-color = bright
+# iTerm: faint text alpha ~0.6
+faint-opacity = 0.6
+# iTerm: minimum contrast ~0.5 (iTerm uses 0–1; Ghostty uses a 1–21 contrast ratio)
+minimum-contrast = 3
+
+# --- Cursor -----------------------------------------------------------------
+cursor-style = block
+cursor-style-blink = false
+cursor-color = #abb2bf
+# iTerm sets cursor text to #abb2bf as well and relies on minimum contrast to
+# keep it readable; use the background color so the glyph stays visible.
+cursor-text = #21252b
+
+# --- Window -----------------------------------------------------------------
+# iTerm: 80x25, opaque (transparency 0), "Compact" tab style
+background-opacity = 1
+window-padding-x = 5
+window-padding-y = 2
+window-padding-balance = true
+# iTerm: split-pane dimming ~7%
+unfocused-split-opacity = 0.93
+
+# --- Behavior ---------------------------------------------------------------
+command = /opt/homebrew/bin/fish
+working-directory = home
+scrollback-limit-lines = unlimited
+# iTerm: visual bell, no sound
+bell-features = no-system,no-audio,attention,title,border
+# iTerm: apps may access the clipboard
+clipboard-read = allow
+clipboard-write = allow
+# iTerm: Option keys send normal characters (not Meta/Esc+)
+macos-option-as-alt = false
