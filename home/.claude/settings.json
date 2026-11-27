@@ -1,14 +1,10 @@
 {
-  "verbose": true,
-  "tui": "fullscreen",
   "spinnerTipsEnabled": false,
   "preferredNotifChannel": "iterm2",
   "prefersReducedMotion": true,
-  "showThinkingSummaries": true,
   "autoCompactEnabled": true,
   "remoteControlAtStartup": true,
   "inputNeededNotifEnabled": true,
   "agentPushNotifEnabled": true,
-  "editorMode": "normal",
-  "awaySummaryEnabled": false
+  "editorMode": "normal"
 }
