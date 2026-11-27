@@ -10,6 +10,10 @@ fish_add_path --global --move --path /opt/homebrew/bin /opt/homebrew/sbin
 # so the brew paths added above would win. Instead, filter it out and prepend it directly.
 set -gx PATH $HOME/.local/bin (string match -v "$HOME/.local/bin" $PATH)
 
+# Default editor for tools that open one (crontab -e, sudoedit, etc.)
+set -gx EDITOR nvim
+set -gx VISUAL nvim
+
 # nodenv: add shims to PATH eagerly so node/npm/etc work immediately,
 # but defer the subprocess until the first time nodenv itself is called.
 fish_add_path --global --move --path $HOME/.nodenv/shims
