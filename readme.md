@@ -11,16 +11,19 @@ Ghostty, iTerm2 and Claude Code.
 1. Install [Homebrew](https://brew.sh).
 2. Clone this repo and `cd` into it.
 3. `./software.sh` to install CLI tools and apps.
-4. `./init.sh` to copy everything in `home/` into `~` and start fish.
-   Pass `--no-shell` to skip starting fish.
+4. `./init.sh` to symlink everything in `home/` into `~` (using GNU stow)
+   and start fish. Pass `--no-shell` to skip starting fish. Any existing
+   files it replaces are moved to `~/.dotfiles-backup/<timestamp>/`.
 
 ## Day to day
 
-- Edit files under `home/`, then rerun `./init.sh` from the repo root.
-  `init.sh` copies files over the ones in `~`; it doesn't delete files that
-  were removed from the repo.
-- While making a lot of changes, run `./dev.sh` instead. It reruns `init.sh`
-  whenever a tracked file changes (requires `entr`).
+- Files in `~` are symlinks into this repo, so edits under `home/` apply
+  immediately.
+- After adding, renaming or deleting a file in `home/`, rerun `./init.sh`. It's
+  safe to run any time: it relinks everything and cleans up links to deleted
+  files.
+- Apps that save their own settings write straight into the repo, so check
+  `git status` now and then.
 
 ## Machine-specific config
 

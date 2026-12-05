@@ -6,13 +6,15 @@ This file is for agents. `readme.md` is the human-facing overview: keep both, an
 
 ## How it works
 
-Files in `home/` mirror the home directory structure. Running `./init.sh` from the repo root copies everything in `home/` to the actual home directory (`~/`). It never deletes files from `~`, so removing a file from `home/` leaves the old copy in place.
+Files in `home/` mirror the home directory structure. `./init.sh` uses GNU stow to symlink each file in `home/` into `~` (`--no-folding`, so directories in `~` stay real and app-created files stay out of the repo). Before linking, it moves any real file in the way to `~/.dotfiles-backup/<timestamp>/`, and it removes links to files that were deleted from `home/`.
+
+Stow's own ignore list is replaced by `home/.stow-local-ignore` (otherwise stow would skip `home/.gitignore`). Add a pattern there for any file in `home/` that must not be linked.
 
 ## Editing configs
 
-When asked to update any config (vim, fish, git, etc.), edit the corresponding file under `home/` in this repo. Changes do **not** take effect until the user manually runs `./init.sh`.
+When asked to update any config (vim, fish, git, etc.), edit the corresponding file under `home/` in this repo. Edits to existing files take effect immediately through the symlinks. New, renamed or deleted files need the user to rerun `./init.sh`.
 
-During active editing sessions, `dev.sh` can be run instead — it watches git-tracked files and reruns `init.sh` automatically on changes.
+Because `~` links into the repo, programs that save their own settings (e.g. Claude Code writing `~/.claude/settings.json`) change tracked files. Don't commit machine-specific values that show up that way; they belong in the machine-local files below.
 
 ## Config file locations
 

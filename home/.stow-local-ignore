@@ -1,0 +1,5 @@
+# Files in home/ that stow should NOT link into ~ (Perl regexes).
+# This file replaces stow's built-in ignore list, which would otherwise skip
+# .gitignore (our global gitignore) and README*/LICENSE* files.
+\.stow-local-ignore
+\.DS_Store

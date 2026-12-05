@@ -18,6 +18,7 @@ brew install ncdu
 brew install neovim
 brew install nodenv
 brew install ripgrep
+brew install stow
 brew install tailscale
 brew install tmux
 brew install tree-sitter
