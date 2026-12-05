@@ -29,6 +29,10 @@ Because `~` links into the repo, programs that save their own settings (e.g. Cla
 | Ghostty | `home/.config/ghostty/config.ghostty` |
 | iTerm2 | `iterm2/com.googlecode.iterm2.plist` (not in `home/` — synced separately by `init.sh` via `defaults write`) |
 
+## Guides
+
+`docs/` holds human-facing workflow guides (e.g. `docs/code-review.md`) that quote keymaps from the Neovim config. When you change a keymap or command a guide mentions, update the guide too.
+
 ## Terminals
 
 The user switches between iTerm2, Ghostty and Prompt 3 (iPad, over SSH), so don't remove configuration specific to one terminal, and keep shell config working in all of them.

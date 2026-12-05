@@ -521,6 +521,25 @@ map("n", ",gx", "<Cmd>Gitsigns preview_hunk_inline<CR>", "Toggle deleted")
 map("n", "[g", "<Cmd>Gitsigns nav_hunk prev<CR>", "Previous hunk")
 map("n", "]g", "<Cmd>Gitsigns nav_hunk next<CR>", "Next hunk")
 
+-- Code review: side-by-side diffs of branches and commits, in their own tab.
+-- :Review and :ReviewCommits (plugin/commands.lua) pick the base branch.
+vim.pack.add({ "https://github.com/sindrets/diffview.nvim" }, { confirm = false })
+local diffview_close = { "n", "q", "<Cmd>DiffviewClose<CR>", { desc = "Close diffview" } }
+require("diffview").setup({
+  enhanced_diff_hl = true, -- tell added, deleted and changed lines apart
+  keymaps = {
+    view = { diffview_close },
+    file_panel = { diffview_close },
+    file_history_panel = { diffview_close },
+  },
+})
+map("n", ",gv", "<Cmd>Review<CR>", "Review branch vs main")
+map("n", ",gc", "<Cmd>ReviewCommits<CR>", "Review branch commit by commit")
+map("n", ",gh", "<Cmd>DiffviewFileHistory %<CR>", "File history")
+map("x", ",gh", ":DiffviewFileHistory<CR>", "Line range history")
+map("n", ",gw", "<Cmd>DiffviewOpen<CR>", "Review uncommitted changes")
+map("n", ",go", "<Cmd>FzfLua git_branches<CR>", "Switch branch")
+
 vim.pack.add({ "https://github.com/stevearc/conform.nvim" }, { confirm = false })
 require("conform").setup({
   formatters_by_ft = vim.tbl_extend("error", {

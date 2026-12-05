@@ -32,3 +32,8 @@ These files are loaded if they exist and are not tracked:
 
 - `~/.config/fish/config.local.fish`: env vars, paths and secrets for one machine
 - `~/.config/nvim/lua/local.lua`: Neovim settings for one machine
+
+## Guides
+
+- [Code review in the terminal](docs/code-review.md): reviewing branches and
+  PRs with diffview, gh, delta and lazygit

@@ -61,3 +61,17 @@ vim.api.nvim_create_user_command("PackClean", function()
     vim.notify("PackClean: deleted " .. table.concat(unused, ", "))
   end
 end, { desc = "Delete installed plugins that init.lua no longer adds" })
+
+-- :Review [base] [head] diffs a branch against where it left base (default:
+-- origin's main branch); :ReviewCommits [base] [head] walks its commits.
+for name, fn in pairs({ Review = "open", ReviewCommits = "commits" }) do
+  vim.api.nvim_create_user_command(name, function(args)
+    require("jil.review")[fn](args.fargs[1], args.fargs[2])
+  end, {
+    nargs = "*",
+    complete = function(arglead)
+      return require("jil.review").complete_refs(arglead)
+    end,
+    desc = fn == "open" and "Review branch changes in diffview" or "Review branch commit by commit",
+  })
+end
