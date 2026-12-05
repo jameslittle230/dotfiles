@@ -43,14 +43,7 @@ end, {
 -- from the vim.pack.add() calls: it deletes every installed plugin that this
 -- session didn't add, after asking.
 vim.api.nvim_create_user_command("PackClean", function()
-  local unused = vim.iter(vim.pack.get())
-    :filter(function(p)
-      return not p.active
-    end)
-    :map(function(p)
-      return p.spec.name
-    end)
-    :totable()
+  local unused = require("jil.pack_status").unused()
   if #unused == 0 then
     vim.notify("PackClean: no unused plugins")
     return

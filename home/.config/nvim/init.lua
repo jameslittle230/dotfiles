@@ -37,10 +37,23 @@ vim.o.winborder = "rounded"
 vim.o.foldcolumn = "1" -- show fold indicators in a column left of the numbers
 vim.o.foldlevel = 99 -- open all folds by default
 vim.o.foldlevelstart = 99 -- open all folds when opening a file
+-- folds come from Tree-sitter (no folds without a parser); the LspAttach
+-- autocmd switches to the language server's folds where it has them
+vim.o.foldmethod = "expr"
+vim.o.foldexpr = "v:lua.vim.treesitter.foldexpr()"
+vim.o.foldtext = "" -- show the fold's first line, syntax highlighted
+vim.o.fillchars = "eob: ,fold: ,foldopen:,foldsep: ,foldinner: ,foldclose:"
 
 -- optional plugins that ship with Neovim
 vim.cmd("packadd nvim.difftool")
 vim.cmd("packadd nvim.undotree")
+
+-- All of this file's autocmds are in one group, cleared first, so sourcing it
+-- again (:so) replaces them instead of adding duplicates.
+local augroup = vim.api.nvim_create_augroup("jil", { clear = true })
+local function autocmd(event, opts)
+  vim.api.nvim_create_autocmd(event, vim.tbl_extend("error", { group = augroup }, opts))
+end
 
 -- opts may be a table or just a description string; mappings are always silent
 local function map(mode, l, r, opts)
@@ -69,19 +82,17 @@ map("n", "D", '"_D', { desc = "Delete to end of line without yanking" })
 map("n", "X", '"_X', { desc = "Delete char before cursor without yanking" })
 map("n", "C", '"_C', { desc = "Change to end of line without yanking" })
 
-map("n", ",wv", ":vsplit<CR>", "Split vertical")
-map("n", ",wh", ":split<CR>", "Split horizontal")
+map("n", ",wv", "<Cmd>vsplit<CR>", "Split vertical")
+map("n", ",wh", "<Cmd>split<CR>", "Split horizontal")
 map("n", ",w=", "<C-w>=", { desc = "Equal width" })
 map("n", ",wc", "<C-w>c", "Close split")
 
-map("n", ",bd", "<Cmd>bd<CR>", "Delete buffer")
+map("n", ",bd", function()
+  require("jil.bufdelete").delete()
+end, "Delete buffer (keep window)")
+
 map("n", ",bo", function()
-  local current = vim.api.nvim_get_current_buf()
-  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-    if buf ~= current and vim.bo[buf].buflisted and not vim.bo[buf].modified then
-      vim.api.nvim_buf_delete(buf, {})
-    end
-  end
+  require("jil.bufdelete").delete_others()
 end, "Delete other buffers")
 
 map("n", "<Esc>", "<Cmd>noh<CR>", { desc = "Clear search highlight" })
@@ -102,22 +113,13 @@ vim.cmd.colorscheme("nightfox")
 vim.pack.add({ "https://github.com/nvim-treesitter/nvim-treesitter" }, { confirm = false })
 
 require("jil.markdoc").setup_treesitter()
+require("jil.nunjucks").setup()
 
-local function treesitter_try_attach(buf, language)
-  if not vim.treesitter.language.add(language) then
-    return
-  end
-  vim.treesitter.start(buf, language)
-  vim.bo[buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
-end
-
-local available_parsers = require("nvim-treesitter").get_available()
-
--- the FileType autocmd below installs a buffer's own parser on demand; these
--- are preinstalled because they also appear as injections (e.g. code fences in
--- docs), which never trigger it. install() skips parsers already installed
-require("nvim-treesitter").install({
+-- Starts Tree-sitter per buffer, installing parsers on demand. These are
+-- preinstalled because they also appear as injections (e.g. code fences).
+require("jil.treesitter").setup({
   "bash",
+  "html",
   "json",
   "lua",
   "markdoc",
@@ -126,40 +128,6 @@ require("nvim-treesitter").install({
   "markdown_inline",
   "python",
   "yaml",
-})
-
-vim.api.nvim_create_autocmd("FileType", {
-  callback = function(args)
-    local buf, filetype = args.buf, args.match
-    local language = vim.treesitter.language.get_lang(filetype)
-    if not language then
-      return
-    end
-
-    local installed_parsers = require("nvim-treesitter").get_installed("parsers")
-
-    if vim.tbl_contains(installed_parsers, language) then
-      treesitter_try_attach(buf, language)
-    elseif vim.tbl_contains(available_parsers, language) then
-      require("nvim-treesitter").install(language):await(function()
-        treesitter_try_attach(buf, language)
-      end)
-    else
-      treesitter_try_attach(buf, language)
-    end
-  end,
-})
-
-vim.api.nvim_create_autocmd("PackChanged", {
-  callback = function(ev)
-    local name, kind = ev.data.spec.name, ev.data.kind
-    if name == "nvim-treesitter" and kind == "update" then
-      if not ev.data.active then
-        vim.cmd.packadd("nvim-treesitter")
-      end
-      vim.cmd("TSUpdate")
-    end
-  end,
 })
 
 vim.pack.add({
@@ -268,7 +236,7 @@ map("n", ",sS", "<Cmd>FzfLua lsp_workspace_symbols<CR>", "Workspace symbols")
 -- `nvim <dir>`: open the file picker in that directory instead of an empty
 -- directory buffer
 if startup_dir then
-  vim.api.nvim_create_autocmd("VimEnter", {
+  autocmd("VimEnter", {
     once = true,
     callback = function()
       vim.schedule(function()
@@ -279,6 +247,13 @@ if startup_dir then
 end
 
 vim.pack.add({ "https://github.com/nvim-lualine/lualine.nvim" }, { confirm = false })
+
+-- The Tree-sitter parser highlighting the current buffer, or nil.
+local function ts_lang()
+  local hl = vim.treesitter.highlighter.active[vim.api.nvim_get_current_buf()]
+  return hl and hl.tree:lang()
+end
+
 require("lualine").setup({
   options = {
     section_separators = "",
@@ -290,13 +265,22 @@ require("lualine").setup({
     lualine_c = { { "filename", path = 1 } },
     lualine_x = {
       "lsp_status",
+      -- Tree-sitter: 󰙅 when it highlights the buffer, plus the parser's name
+      -- when that isn't the filetype (e.g. "󰙅 jinja" for njk). Warning colour
+      -- if it's not the parser registered for the filetype (html in njk).
       {
         function()
-          local buf = vim.api.nvim_get_current_buf()
-          if vim.treesitter.highlighter.active[buf] then
-            return "T"
+          local lang = ts_lang()
+          if not lang then
+            return ""
           end
-          return ""
+          return lang == vim.bo.filetype and "󰙅" or "󰙅 " .. lang
+        end,
+        color = function()
+          local lang = ts_lang()
+          if lang and lang ~= vim.treesitter.language.get_lang(vim.bo.filetype) then
+            return "DiagnosticWarn"
+          end
         end,
       },
       { "filetype", icons_enabled = false },
@@ -325,7 +309,7 @@ map("n", ",dl", function()
 end, "Toggle LSP lines")
 
 vim.pack.add({
-  "https://github.com/nvim-mini/mini.notify",
+  "https://github.com/j-hui/fidget.nvim", -- vim.notify messages
   "https://github.com/nvim-mini/mini.tabline",
   "https://github.com/nvim-mini/mini.splitjoin", -- gS
   "https://github.com/nvim-mini/mini.bracketed",
@@ -339,13 +323,13 @@ vim.pack.add({
 }, { confirm = false })
 
 -- keep non-file buffers (directories, quickfix) out of the tabline
-vim.api.nvim_create_autocmd("FileType", {
+autocmd("FileType", {
   pattern = "qf",
   callback = function(args)
     vim.bo[args.buf].buflisted = false
   end,
 })
-vim.api.nvim_create_autocmd({ "BufAdd", "BufEnter" }, {
+autocmd({ "BufAdd", "BufEnter" }, {
   callback = function(args)
     if vim.fn.isdirectory(vim.api.nvim_buf_get_name(args.buf)) == 1 then
       vim.bo[args.buf].buflisted = false
@@ -370,7 +354,7 @@ local function map_buffer_cycle(buf)
   end, { buffer = buf, desc = "Previous buffer" })
 end
 map_buffer_cycle(0)
-vim.api.nvim_create_autocmd("FileType", {
+autocmd("FileType", {
   callback = function(args)
     vim.schedule(function()
       if vim.api.nvim_buf_is_valid(args.buf) then
@@ -390,7 +374,11 @@ require("mini.move").setup({
     reindent_linewise = true,
   },
 })
-require("mini.notify").setup({ lsp_progress = { enable = false } })
+require("fidget").setup({
+  -- LSP progress is off: lualine's lsp_status already shows it.
+  progress = { poll_rate = false },
+  notification = { override_vim_notify = true },
+})
 require("nvim-autopairs").setup({})
 require("git-conflict").setup({})
 
@@ -463,15 +451,16 @@ require("nvim-surround").setup({
 })
 require("nvim-surround-wk").setup()
 
-vim.api.nvim_create_autocmd("FileType", {
+autocmd("FileType", {
   pattern = { "markdown", "markdoc" },
   callback = function(args)
     vim.opt_local.linebreak = true
     vim.opt_local.conceallevel = 2
     vim.opt_local.spell = true
     -- soft-wrap prose instead of hard-wrapping it while typing (`c` covers list
-    -- items and blockquotes, which 'comments' treats as comment leaders)
-    vim.opt_local.formatoptions:remove("tc")
+    -- items and blockquotes, which 'comments' treats as comment leaders). One
+    -- flag per item: remove("tc") would look for a single flag named "tc"
+    vim.opt_local.formatoptions:remove({ "t", "c" })
 
     -- keep MDX's JavaScript out of the spell checker
     if args.file:match("%.mdx$") then
@@ -480,7 +469,7 @@ vim.api.nvim_create_autocmd("FileType", {
   end,
 })
 
-vim.api.nvim_create_autocmd("TextYankPost", {
+autocmd("TextYankPost", {
   callback = function()
     vim.hl.on_yank()
   end,
@@ -488,22 +477,33 @@ vim.api.nvim_create_autocmd("TextYankPost", {
 
 -- continue the comment leader on <Enter> (e.g. aligns " * " in /* */ blocks),
 -- using each filetype's `comments` option for the leader format
-vim.api.nvim_create_autocmd("FileType", {
+autocmd("FileType", {
   callback = function()
     vim.opt_local.formatoptions:append("r")
   end,
 })
 
--- let gq use Vim's built-in textwidth reflow instead of LSP range-formatting
--- (conform.nvim + ,lf already handle LSP-based formatting)
-vim.api.nvim_create_autocmd("LspAttach", {
+autocmd("LspAttach", {
   callback = function(args)
+    -- let gq use Vim's built-in textwidth reflow instead of LSP range-formatting
+    -- (conform.nvim + ,lf already handle LSP-based formatting)
     vim.bo[args.buf].formatexpr = ""
+
+    -- use the server's folds instead of Tree-sitter's where it provides them
+    local client = vim.lsp.get_client_by_id(args.data.client_id)
+    if client and client:supports_method("textDocument/foldingRange") then
+      for _, win in ipairs(vim.fn.win_findbuf(args.buf)) do
+        vim.wo[win][0].foldexpr = "v:lua.vim.lsp.foldexpr()"
+      end
+    end
   end,
 })
 
 vim.pack.add({ "https://github.com/nvim-mini/mini.files" }, { confirm = false })
-require("mini.files").setup({ options = { use_as_default_explorer = false } })
+require("mini.files").setup({
+  content = { sort = require("jil.natural_sort") },
+  options = { use_as_default_explorer = false },
+})
 map("n", ",ef", "<Cmd>lua MiniFiles.open(vim.api.nvim_buf_get_name(0))<CR>", "Open file picker")
 
 vim.pack.add({ "https://github.com/lewis6991/gitsigns.nvim" }, { confirm = false })
@@ -541,21 +541,23 @@ map("n", ",gw", "<Cmd>DiffviewOpen<CR>", "Review uncommitted changes")
 map("n", ",go", "<Cmd>FzfLua git_branches<CR>", "Switch branch")
 
 vim.pack.add({ "https://github.com/stevearc/conform.nvim" }, { confirm = false })
+local formatters_by_ft = {
+  lua = { "stylua", lsp_format = "never" },
+  python = { "black" },
+  rust = { "rustfmt", lsp_format = "fallback" },
+  ["_"] = { "trim_whitespace" },
+}
+-- prettierd when it's installed (much faster), else prettier
+local prettier = { "prettierd", "prettier", stop_after_first = true }
+for _, ft in ipairs({ "css", "html", "javascript", "javascriptreact", "markdown", "typescript", "typescriptreact" }) do
+  formatters_by_ft[ft] = prettier
+end
+-- shell scripts are usually filetype sh, even with a bash shebang
+local shfmt = { "shfmt", lsp_format = "fallback" }
+formatters_by_ft.sh, formatters_by_ft.bash = shfmt, shfmt
+
 require("conform").setup({
-  formatters_by_ft = vim.tbl_extend("error", {
-    javascript = { "prettierd", "prettier", stop_after_first = true },
-    typescript = { "prettierd", "prettier", stop_after_first = true },
-    javascriptreact = { "prettierd", "prettier", stop_after_first = true },
-    typescriptreact = { "prettierd", "prettier", stop_after_first = true },
-    css = { "prettierd", "prettier", stop_after_first = true },
-    html = { "prettierd", "prettier", stop_after_first = true },
-    markdown = { "prettierd", "prettier", stop_after_first = true },
-    lua = { "stylua", lsp_format = "never" },
-    python = { "black" },
-    rust = { "rustfmt", lsp_format = "fallback" },
-    bash = { "shfmt", lsp_format = "fallback" },
-    ["_"] = { "trim_whitespace" },
-  }, platform.formatters_by_ft or {}),
+  formatters_by_ft = vim.tbl_extend("error", formatters_by_ft, platform.formatters_by_ft or {}),
   formatters = vim.tbl_extend("error", {
     stylua = {
       prepend_args = { "--indent-type", "Spaces", "--indent-width", "2", "--column-width", "120" },
@@ -583,7 +585,9 @@ vim.pack.add({
 }, { confirm = false })
 
 require("mason").setup()
-require("mason-lspconfig").setup()
+-- only start the servers listed above (plus any that platform.lua or local.lua
+-- enables itself), not everything that happens to be installed in Mason
+require("mason-lspconfig").setup({ automatic_enable = vim.tbl_keys(lsp_servers) })
 require("mason-tool-installer").setup({
   ensure_installed = vim.tbl_keys(lsp_servers),
 })
@@ -610,30 +614,24 @@ map("n", ",lf", function()
     end
   end)
 end, "Format file")
-map("n", ",lr", vim.lsp.buf.rename, "Rename symbol")
-map("n", ",la", vim.lsp.buf.code_action, "Code actions")
+-- Lists open in fzf-lua (with preview), like the ,ss symbol searches.
+map("n", ",lr", "<Cmd>FzfLua lsp_references<CR>", "References")
+map("n", ",li", "<Cmd>FzfLua lsp_implementations<CR>", "Implementations")
+map("n", ",lt", "<Cmd>FzfLua lsp_typedefs<CR>", "Type definition")
+map("n", ",ln", vim.lsp.buf.rename, "Rename symbol")
+map({ "n", "x" }, ",la", vim.lsp.buf.code_action, "Code actions")
 map("n", ",dd", vim.diagnostic.open_float, "Show diagnostics")
--- Neovim's defaults already cover the rest: K (hover), grr (references),
--- gri (implementation), grt (type definition), grn (rename), gra (code action)
-map("n", "gd", vim.lsp.buf.definition, "Go to definition")
+-- Neovim's defaults remain too: K (hover), grr (references), gri
+-- (implementation), grt (type definition), grn (rename), gra (code action)
+-- jumps straight there when there's one definition, else lists them
+map("n", "gd", "<Cmd>FzfLua lsp_definitions<CR>", "Go to definition")
 map("n", "gD", vim.lsp.buf.declaration, "Go to declaration")
 
-vim.pack.add({
-  "https://github.com/kevinhwang91/promise-async",
-  "https://github.com/kevinhwang91/nvim-ufo",
-}, { confirm = false })
-require("ufo").setup({
-  provider_selector = function()
-    return { "lsp", "indent" }
-  end,
-})
-map("n", "zR", require("ufo").openAllFolds, "Open all folds")
-map("n", "zM", require("ufo").closeAllFolds, "Close all folds")
-vim.o.fillchars = "eob: ,fold: ,foldopen:,foldsep: ,foldinner: ,foldclose:"
-
 map("n", ",zz", vim.pack.update, "Update plugins")
-
 map("n", ",zc", "<Cmd>PackClean<CR>", "Clean unused plugins")
+
+-- On startup, notify if ,zz or ,zc has anything to do.
+require("jil.pack_status").setup()
 
 if platform.setup then
   platform.setup()
