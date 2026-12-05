@@ -1,10 +1,17 @@
 {
+  "enableArtifact": false,
+  "workflowKeywordTriggerEnabled": false,
+  "feedbackDrafts": "notify",
   "spinnerTipsEnabled": false,
-  "preferredNotifChannel": "iterm2",
+  "promptSuggestionEnabled": false,
+  "awaySummaryEnabled": false,
   "prefersReducedMotion": true,
+  "timeFormat": "auto",
+  "editorMode": "normal",
+  "verbose": false,
+  "preferredNotifChannel": "ghostty",
   "autoCompactEnabled": true,
   "remoteControlAtStartup": true,
-  "inputNeededNotifEnabled": true,
-  "agentPushNotifEnabled": true,
-  "editorMode": "normal"
+  "inputNeededNotifEnabled": false,
+  "agentPushNotifEnabled": false
 }
