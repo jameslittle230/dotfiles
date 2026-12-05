@@ -260,8 +260,13 @@ end
 -- the leading "* " continuation markers; otherwise wrap the selected text
 -- into a new comment (reflowed to 'textwidth')
 local function smart_block_comment_toggle()
-  local start_line = vim.fn.line("'<")
-  local end_line = vim.fn.line("'>")
+  -- read the live selection: '< and '> only update after leaving visual mode,
+  -- so inside this mapping they still point at the previous selection
+  local start_line, end_line = vim.fn.line("v"), vim.fn.line(".")
+  if start_line > end_line then
+    start_line, end_line = end_line, start_line
+  end
+  vim.cmd("normal! \27") -- back to normal mode
   local lines = vim.api.nvim_buf_get_lines(0, start_line - 1, end_line, false)
 
   local first = vim.trim(lines[1])
