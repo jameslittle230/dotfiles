@@ -21,7 +21,7 @@ Because `~` links into the repo, programs that save their own settings (e.g. Cla
 | Tool | File |
 |------|------|
 | Fish shell | `home/.config/fish/config.fish` |
-| Neovim | `home/.config/nvim/init.lua` (shared), `home/.config/nvim/lua/platform.lua` (all laptops) |
+| Neovim | `home/.config/nvim/init.lua` (options, keymaps, plugin setup), `lua/jil/*.lua` (custom logic it requires), `plugin/commands.lua` (user commands), `lua/platform.lua` (all laptops) |
 | Fish prompt | `home/.config/fish/functions/fish_prompt.fish` (async via the vendored `conf.d/__async_prompt.fish`), `fish_right_prompt.fish` |
 | Git | `home/.gitconfig`, `home/.gitconfig.user`, `home/.gitignore` |
 | AeroSpace (window manager) | `home/.aerospace.toml` |
@@ -37,7 +37,7 @@ The user switches between iTerm2, Ghostty and Prompt 3 (iPad, over SSH), so don'
 
 Fish shell sources `~/.config/fish/config.local.fish` if it exists. Machine-specific Fish config (env vars, paths, secrets) belongs there — it is not tracked in this repo.
 
-Neovim's `init.lua` is shared with another dotfiles repo, so it must stay generic; put laptop-only Neovim config in `lua/platform.lua`. Neovim loads `home/.config/nvim/lua/local.lua` last if it exists. It is gitignored, so machine-specific Neovim config belongs there.
+The Neovim config folder is shared with work development VMs (they get the whole `nvim/` folder), so `init.lua`, `lua/jil/` and `plugin/` must stay generic; put laptop-only Neovim config in `lua/platform.lua`. Keep keymaps in `init.lua` and put larger pieces of custom logic in `lua/jil/` modules. Neovim loads `home/.config/nvim/lua/local.lua` last if it exists. It is gitignored, so machine-specific Neovim config belongs there.
 
 ## Adding new tools
 

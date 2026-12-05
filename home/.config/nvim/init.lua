@@ -1,6 +1,10 @@
 -- Config layers: this file is shared, lua/platform.lua (tracked) holds settings
 -- for this kind of machine, and lua/local.lua (gitignored, optional) holds
 -- per-machine overrides.
+--
+-- This file holds options, keymaps and plugin setup, in load order. Larger
+-- pieces of custom logic live in lua/jil/*.lua, and standalone user commands
+-- in plugin/commands.lua (loaded automatically after this file).
 local platform = require("platform")
 
 vim.g.mapleader = "," -- set leader key to comma
@@ -82,28 +86,7 @@ end, "Delete other buffers")
 
 map("n", "<Esc>", "<Cmd>noh<CR>", { desc = "Clear search highlight" })
 
--- directory passed on the command line (e.g. `nvim .`), if any
-local startup_dir = vim.fn.argc() > 0
-    and vim.fn.isdirectory(vim.fn.argv(0)) == 1
-    and vim.fs.normalize(vim.fn.fnamemodify(vim.fn.argv(0), ":p"))
-  or nil
-
--- copy the current file's path relative to the startup directory, else the
--- git root, else home, else /
-vim.api.nvim_create_user_command("CPPath", function()
-  local name = vim.api.nvim_buf_get_name(0)
-  if name == "" then
-    vim.notify("CPPath: buffer has no file", vim.log.levels.WARN)
-    return
-  end
-  local path = vim.fs.normalize(vim.fn.fnamemodify(name, ":p"))
-  local rel = (startup_dir and vim.fs.relpath(startup_dir, path))
-    or (vim.fs.root(path, ".git") and vim.fs.relpath(vim.fs.root(path, ".git"), path))
-    or vim.fs.relpath(vim.fs.normalize("~"), path)
-    or vim.fs.relpath("/", path)
-  vim.fn.setreg("+", rel)
-  vim.api.nvim_echo({ { rel } }, false, {})
-end, { desc = "Copy relative file path to clipboard" })
+local startup_dir = require("jil.startup").dir
 
 -- personal nightfox fork: use the local checkout when present (for live color
 -- tweaking; run :NightfoxCompile after edits), otherwise fetch it from GitHub
@@ -118,31 +101,7 @@ vim.cmd.colorscheme("nightfox")
 
 vim.pack.add({ "https://github.com/nvim-treesitter/nvim-treesitter" }, { confirm = false })
 
--- nvim-treesitter reloads its parser registry on install/update.
-vim.api.nvim_create_autocmd("User", {
-  pattern = "TSUpdate",
-  callback = function()
-    local parsers = require("nvim-treesitter.parsers")
-    for language, directory in pairs({
-      markdoc = "tree-sitter-markdoc",
-      markdoc_inline = "tree-sitter-markdoc-inline",
-    }) do
-      parsers[language] = {
-        install_info = {
-          url = "https://github.com/jil-stripe/treesitter-markdoc",
-          revision = "ffb9468a5afed361e60ee04fbcf2bf15a1f46f83",
-          location = directory,
-          queries = directory .. "/queries",
-        },
-      }
-    end
-    parsers.markdoc.requires = { "markdoc_inline" }
-  end,
-})
-
--- Use Markdoc syntax for .md files while retaining Markdown filetype settings.
-vim.treesitter.language.register("markdoc", "markdown")
-vim.filetype.add({ extension = { markdoc = "markdoc", mdoc = "markdoc", mdx = "markdoc" } })
+require("jil.markdoc").setup_treesitter()
 
 local function treesitter_try_attach(buf, language)
   if not vim.treesitter.language.add(language) then
@@ -213,91 +172,9 @@ require("nvim-treesitter-textobjects").setup({})
 require("nvim-ts-autotag").setup()
 require("ts-comments").setup()
 
--- wrap `text` into a comment, reflowed to 'textwidth'. For block-style
--- commentstrings (e.g. "/* %s */") this produces a /* ... */ block with
--- " * " continuation lines; otherwise each wrapped line is prefixed with
--- the line-comment leader (e.g. "// ")
-local function format_as_comment(text)
-  local textwidth = vim.bo.textwidth > 0 and vim.bo.textwidth or 79
-  local cs = vim.bo.commentstring
-  local left, right = cs:match("^(.-)%%s(.*)$")
-  left, right = vim.trim(left or "/*"), vim.trim(right or "*/")
-
-  local function wrap(words_text, width)
-    local out = {}
-    for word in words_text:gmatch("%S+") do
-      if #out == 0 or #out[#out] + 1 + #word > width then
-        table.insert(out, word)
-      else
-        out[#out] = out[#out] .. " " .. word
-      end
-    end
-    return out
-  end
-
-  if right == "" then
-    local prefix = left .. " "
-    local out = {}
-    for _, w in ipairs(wrap(text, textwidth - #prefix)) do
-      table.insert(out, prefix .. w)
-    end
-    return out
-  end
-
-  if #text + #left + #right + 2 <= textwidth then
-    return { left .. " " .. text .. " " .. right }
-  end
-
-  local out = {}
-  for i, w in ipairs(wrap(text, textwidth - 3)) do
-    table.insert(out, (i == 1 and (left .. " ") or " * ") .. w)
-  end
-  table.insert(out, " " .. right)
-  return out
-end
-
--- gb on a selection: if it's a /* ... */ block comment, strip the wrapper and
--- the leading "* " continuation markers; otherwise wrap the selected text
--- into a new comment (reflowed to 'textwidth')
-local function smart_block_comment_toggle()
-  -- read the live selection: '< and '> only update after leaving visual mode,
-  -- so inside this mapping they still point at the previous selection
-  local start_line, end_line = vim.fn.line("v"), vim.fn.line(".")
-  if start_line > end_line then
-    start_line, end_line = end_line, start_line
-  end
-  vim.cmd("normal! \27") -- back to normal mode
-  local lines = vim.api.nvim_buf_get_lines(0, start_line - 1, end_line, false)
-
-  local first = vim.trim(lines[1])
-  local last = vim.trim(lines[#lines])
-  if not (first:match("^/%*") and last:match("%*+/$")) then
-    local text = table.concat(
-      vim.tbl_map(function(l)
-        return vim.trim(l)
-      end, lines),
-      " "
-    )
-    vim.api.nvim_buf_set_lines(0, start_line - 1, end_line, false, format_as_comment(text))
-    return
-  end
-
-  lines[1] = lines[1]:gsub("^(%s*)/%*%s?", "%1")
-  lines[#lines] = lines[#lines]:gsub("%s*%*+/%s*$", "")
-  for i, line in ipairs(lines) do
-    lines[i] = line:gsub("^%s*%*%s?", "")
-  end
-
-  local result = {}
-  for i, line in ipairs(lines) do
-    if not ((i == 1 or i == #lines) and #lines > 1 and line:match("^%s*$")) then
-      table.insert(result, line)
-    end
-  end
-
-  vim.api.nvim_buf_set_lines(0, start_line - 1, end_line, false, result)
-end
-map("x", "gb", smart_block_comment_toggle, "Toggle block comment, wrapping/unwrapping to textwidth")
+-- gb on a selection: unwrap a /* ... */ block comment, or wrap the text into a
+-- new comment reflowed to 'textwidth'
+map("x", "gb", require("jil.comment_wrap").toggle, "Toggle block comment, wrapping/unwrapping to textwidth")
 
 local ts_select = require("nvim-treesitter-textobjects.select")
 local function tso(key, query, desc)
@@ -317,57 +194,8 @@ tso("io", "@block.inner", "inner block")
 tso("ac", "@comment.outer", "outer comment")
 tso("ic", "@comment.inner", "inner comment")
 
--- key/value entries (JS/TS objects, JSON, YAML, TOML, Lua tables, Python dicts
--- and kwargs) and JSX/HTML attributes, using the @entry/@key/@value captures in
--- after/queries. Key and value come from the innermost entry around the cursor,
--- so `civ` works with the cursor on the key and `cik` with it on the value
-local function select_entry_part(capture)
-  local ok, parser = pcall(vim.treesitter.get_parser, 0, nil, { error = false })
-  if not ok or not parser then
-    return
-  end
-  local row, col = unpack(vim.api.nvim_win_get_cursor(0))
-  row = row - 1
-  parser:parse({ row, row + 1 })
-  local ltree = parser:language_for_range({ row, col, row, col })
-  local query = vim.treesitter.query.get(ltree:lang(), "textobjects")
-  if not query then
-    return
-  end
-
-  local best, best_size
-  for _, tree in ipairs(ltree:trees()) do
-    for _, match in query:iter_matches(tree:root(), 0, row, row + 1) do
-      local nodes = {}
-      for id, matched in pairs(match) do
-        nodes[query.captures[id]] = matched[#matched]
-      end
-      local entry, target = nodes["entry.outer"], nodes[capture]
-      if entry and target and vim.treesitter.is_in_node_range(entry, row, col) then
-        local _, _, start_byte = entry:start()
-        local _, _, end_byte = entry:end_()
-        if not best_size or end_byte - start_byte < best_size then
-          best, best_size = target, end_byte - start_byte
-        end
-      end
-    end
-  end
-  if not best then
-    return
-  end
-
-  local sr, sc, er, ec = best:range()
-  if ec == 0 then -- node ends at the start of a line: select up to the previous line's end
-    er = er - 1
-    ec = #vim.fn.getline(er + 1)
-  end
-  if vim.fn.mode():match("[vV\22]") then
-    vim.cmd("normal! \27")
-  end
-  vim.api.nvim_win_set_cursor(0, { sr + 1, sc })
-  vim.cmd("normal! v")
-  vim.api.nvim_win_set_cursor(0, { er + 1, math.max(ec - 1, 0) })
-end
+-- key/value text objects (ik/ak, iv/av, ie/ae): see lua/jil/entry_textobjects.lua
+local select_entry_part = require("jil.entry_textobjects").select
 for _, obj in ipairs({
   { "k", "key.outer", "key" },
   { "v", "value.outer", "value" },
@@ -635,108 +463,6 @@ require("nvim-surround").setup({
 })
 require("nvim-surround-wk").setup()
 
--- Byte ranges ([start, end), 1-based) of MDX's JavaScript syntax: import/export
--- blocks, JSX tags with their props, and {expressions}. Code spans and fences are
--- skipped so their braces and angle brackets aren't mistaken for JSX.
-local function mdx_code_ranges(text)
-  local ranges = {}
-  -- index just past the "}" matching the "{" at i, or nil if it's unclosed
-  local function skip_braces(i)
-    local depth = 0
-    for j = i, #text do
-      local c = text:sub(j, j)
-      if c == "{" then
-        depth = depth + 1
-      elseif c == "}" then
-        depth = depth - 1
-        if depth == 0 then
-          return j + 1
-        end
-      end
-    end
-  end
-  -- index just past the ">" closing the tag that opens at i, or nil if it's unclosed
-  local function skip_tag(i)
-    local j = i + 1
-    while j <= #text do
-      local c = text:sub(j, j)
-      if c == ">" then
-        return j + 1
-      elseif c == "{" then
-        j = skip_braces(j)
-        if not j then
-          return nil
-        end
-      elseif c == '"' or c == "'" then
-        j = text:find(c, j + 1, true)
-        if not j then
-          return nil
-        end
-        j = j + 1
-      else
-        j = j + 1
-      end
-    end
-  end
-
-  local i = 1
-  while i <= #text do
-    local c = text:sub(i, i)
-    local at_line_start = i == 1 or text:sub(i - 1, i - 1) == "\n"
-    local stop
-    if at_line_start and (text:find("^import%s", i) or text:find("^export%s", i)) then
-      local blank = text:find("\n%s*\n", i)
-      stop = blank or #text + 1
-    elseif c == "`" then
-      -- jump past the matching backtick run (covers both code spans and fences)
-      local run = text:match("^`+", i)
-      local close = text:find(run, i + #run, true)
-      i = close and close + #run or i + #run
-    elseif c == "{" then
-      stop = skip_braces(i)
-    elseif c == "<" and text:find("^[%a/>]", i + 1) then
-      stop = skip_tag(i)
-    end
-    if stop then
-      table.insert(ranges, { i, stop })
-      i = stop
-    elseif c ~= "`" then
-      i = i + 1
-    end
-  end
-  return ranges
-end
-
--- Markdoc's grammar doesn't understand MDX, so mask its JavaScript from the spell
--- checker with extmarks (`spell = false` overrides treesitter's @spell).
-local mdx_spell_ns = vim.api.nvim_create_namespace("mdx_nospell")
-local function mdx_mask_spell(buf)
-  vim.api.nvim_buf_clear_namespace(buf, mdx_spell_ns, 0, -1)
-  local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
-  local line_starts, offset = {}, 1
-  for row, line in ipairs(lines) do
-    line_starts[row] = offset
-    offset = offset + #line + 1
-  end
-  local row = 1
-  -- 1-based byte offset into the joined lines -> 0-based row, col
-  local function to_pos(off)
-    while row < #line_starts and line_starts[row + 1] <= off do
-      row = row + 1
-    end
-    return row - 1, off - line_starts[row]
-  end
-  for _, range in ipairs(mdx_code_ranges(table.concat(lines, "\n"))) do
-    local start_row, start_col = to_pos(range[1])
-    local end_row, end_col = to_pos(range[2])
-    vim.api.nvim_buf_set_extmark(buf, mdx_spell_ns, start_row, start_col, {
-      end_row = end_row,
-      end_col = end_col,
-      spell = false,
-    })
-  end
-end
-
 vim.api.nvim_create_autocmd("FileType", {
   pattern = { "markdown", "markdoc" },
   callback = function(args)
@@ -747,15 +473,9 @@ vim.api.nvim_create_autocmd("FileType", {
     -- items and blockquotes, which 'comments' treats as comment leaders)
     vim.opt_local.formatoptions:remove("tc")
 
+    -- keep MDX's JavaScript out of the spell checker
     if args.file:match("%.mdx$") then
-      mdx_mask_spell(args.buf)
-      vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI" }, {
-        buffer = args.buf,
-        group = vim.api.nvim_create_augroup("mdx_nospell_" .. args.buf, {}),
-        callback = function()
-          mdx_mask_spell(args.buf)
-        end,
-      })
+      require("jil.mdx_spell").attach(args.buf)
     end
   end,
 })
@@ -830,25 +550,6 @@ require("conform").setup({
   end,
 })
 
-vim.api.nvim_create_user_command("FormatDisable", function(args)
-  if args.bang then
-    -- FormatDisable! will disable formatting just for this buffer
-    vim.b.disable_autoformat = true
-  else
-    vim.g.disable_autoformat = true
-  end
-end, {
-  desc = "Disable autoformat-on-save",
-  bang = true,
-})
-
-vim.api.nvim_create_user_command("FormatEnable", function()
-  vim.b.disable_autoformat = false
-  vim.g.disable_autoformat = false
-end, {
-  desc = "Re-enable autoformat-on-save",
-})
-
 local lsp_servers = vim.tbl_extend("error", {
   lua_ls = {
     Lua = { workspace = { library = vim.api.nvim_get_runtime_file("lua", true) } },
@@ -872,33 +573,8 @@ for server, config in pairs(lsp_servers) do
   vim.lsp.config(server, { settings = config })
 end
 
--- Markdoc language server, built from my fork.
-vim.api.nvim_create_autocmd("PackChanged", {
-  callback = function(ev)
-    local name, kind = ev.data.spec.name, ev.data.kind
-    if name == "markdoc-language-server" and (kind == "install" or kind == "update") then
-      vim.notify("Building markdoc-language-server...")
-      local build = "npm ci && (cd server && npm ci) && (cd client && npm ci) && npm run build"
-      vim.system({ "sh", "-c", build }, { cwd = ev.data.path }, function(result)
-        vim.schedule(function()
-          if result.code == 0 then
-            vim.notify("Built markdoc-language-server; reopen Markdoc files to attach")
-          else
-            vim.notify("markdoc-language-server build failed:\n" .. result.stderr, vim.log.levels.ERROR)
-          end
-        end)
-      end)
-    end
-  end,
-})
-vim.pack.add({ "https://github.com/jil-stripe/markdoc-language-server" }, { confirm = false })
-
--- Not enabled here: lua/platform.lua or lua/local.lua adds a root_dir and
--- initialization options for the projects that use it, then enables it.
-vim.lsp.config("markdoc_ls", {
-  cmd = { "node", vim.pack.get({ "markdoc-language-server" })[1].path .. "/dist/server/wrapper.js", "--stdio" },
-  filetypes = { "markdown", "markdoc" },
-})
+-- Markdoc language server, built from my fork (configured, not enabled)
+require("jil.markdoc").setup_lsp()
 
 map("n", ",lf", function()
   local names = vim.tbl_map(function(f)
@@ -938,28 +614,6 @@ vim.o.fillchars = "eob: ,fold: ,foldopen:,foldsep: ,foldinner: ,foldclose:
 
 map("n", ",zz", vim.pack.update, "Update plugins")
 
--- vim.pack never deletes plugins on its own. Run this after removing a plugin
--- from the vim.pack.add() calls: it deletes every installed plugin that this
--- session didn't add, after asking.
-vim.api.nvim_create_user_command("PackClean", function()
-  local unused = vim.iter(vim.pack.get())
-    :filter(function(p)
-      return not p.active
-    end)
-    :map(function(p)
-      return p.spec.name
-    end)
-    :totable()
-  if #unused == 0 then
-    vim.notify("PackClean: no unused plugins")
-    return
-  end
-  local prompt = "Delete " .. #unused .. " unused plugin(s)?\n" .. table.concat(unused, "\n")
-  if vim.fn.confirm(prompt, "&Yes\n&No", 2) == 1 then
-    vim.pack.del(unused)
-    vim.notify("PackClean: deleted " .. table.concat(unused, ", "))
-  end
-end, { desc = "Delete installed plugins that init.lua no longer adds" })
 map("n", ",zc", "<Cmd>PackClean<CR>", "Clean unused plugins")
 
 if platform.setup then
