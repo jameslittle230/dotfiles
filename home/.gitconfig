@@ -1,6 +1,5 @@
 [core]
   editor = nvim
-  preloadindex = true
   excludesfile = ~/.gitignore
   pager = delta
 
@@ -9,9 +8,6 @@
 
 [branch]
   sort = -committerdate
-
-[commit]
-  template = ~/.git-commit-template
 
 [pull]
   ff = only
@@ -40,19 +36,13 @@
   amd = commit --amend
   b = branch -v
   bd = branch -D
-  c = commit -m
   ca = commit -a
-  cam = commit -am
-  co = checkout
-  cob = checkout -b
   cp = cherry-pick
-  fm = fetch origin master:master
   fmn = fetch origin main:main
   rbm = rebase master
   rc = rebase --continue
   rs = rebase --skip
   r = remote -v
-  s = status
   stack = "commit --allow-empty -m \"##### STACKPOINT #####\""
   wip = for-each-ref --sort='authordate:iso8601' --format=' %(color:green)%(authordate:relative)%09%(color:white)%(refname:short)' refs/heads
   lines = "!f() { git log --format=\"%C(auto)%h%d %C(100)%ad%Creset %s\" --date=short -n ${1:-"20"}; }; f"
@@ -74,8 +64,6 @@
 [diff]
   mnemonicprefix = true
   algorithm = patience
-  compactionHeuristic = true
-  renames = true
 
 [rerere]
   enabled = true

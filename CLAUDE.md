@@ -1,14 +1,16 @@
 # Dotfiles
 
-This repo contains personal macOS dotfiles.
+This repo contains personal dotfiles for macOS and Debian.
+
+This file is for agents. `readme.md` is the human-facing overview: keep both, and when a change affects how a person sets up or uses the repo, update `readme.md` too.
 
 ## How it works
 
-Files in `home/` mirror the home directory structure. Running `~/.init.sh` syncs everything in `home/` to the actual home directory (`~/`).
+Files in `home/` mirror the home directory structure. Running `./init.sh` from the repo root copies everything in `home/` to the actual home directory (`~/`). It never deletes files from `~`, so removing a file from `home/` leaves the old copy in place.
 
 ## Editing configs
 
-When asked to update any config (vim, fish, git, etc.), edit the corresponding file under `home/` in this repo. Changes do **not** take effect until the user manually runs `~/.init.sh`.
+When asked to update any config (vim, fish, git, etc.), edit the corresponding file under `home/` in this repo. Changes do **not** take effect until the user manually runs `./init.sh`.
 
 During active editing sessions, `dev.sh` can be run instead — it watches git-tracked files and reruns `init.sh` automatically on changes.
 
@@ -18,12 +20,16 @@ During active editing sessions, `dev.sh` can be run instead — it watches git-t
 |------|------|
 | Fish shell | `home/.config/fish/config.fish` |
 | Neovim | `home/.config/nvim/init.lua` (shared), `home/.config/nvim/lua/platform.lua` (all laptops) |
-| Starship prompt | `home/.config/starship.toml` |
-| Git | `home/.gitconfig`, `home/.gitconfig.user`, `home/.gitignore`, `home/.git-commit-template` |
+| Fish prompt | `home/.config/fish/functions/fish_prompt.fish` (async via the vendored `conf.d/__async_prompt.fish`), `fish_right_prompt.fish` |
+| Git | `home/.gitconfig`, `home/.gitconfig.user`, `home/.gitignore` |
 | AeroSpace (window manager) | `home/.aerospace.toml` |
 | Claude Code | `home/.claude/settings.json` |
 | Ghostty | `home/.config/ghostty/config.ghostty` |
 | iTerm2 | `iterm2/com.googlecode.iterm2.plist` (not in `home/` — synced separately by `init.sh` via `defaults write`) |
+
+## Terminals
+
+The user switches between iTerm2, Ghostty and Prompt 3 (iPad, over SSH), so don't remove configuration specific to one terminal, and keep shell config working in all of them.
 
 ## Machine-local overrides
 

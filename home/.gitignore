@@ -1,68 +1,25 @@
-# OSX taken from: https://github.com/github/gitignore/blob/master/Global/macOS.gitignore
+# Global gitignore (core.excludesfile in ~/.gitconfig)
 
-# ----------------------------------------------------------------------------------------------
-
+# macOS
 .DS_Store
 .AppleDouble
 .LSOverride
+._*
 
-# Icon must end with two \r
-
-Icon
-
-# Thumbnails
-
-.\_\*
-
-# Files that might appear in the root of a volume
-
-.DocumentRevisions-V100
-.fseventsd
-.Spotlight-V100
-.TemporaryItems
-.Trashes
-.VolumeIcon.icns
-.com.apple.timemachine.donotpresent
-
-# Directories potentially created on remote AFP share
-
-.AppleDB
-.AppleDesktop
-Network Trash Folder
-Temporary Items
-.apdisk
-
-# Windows taken from: https://github.com/github/gitignore/blob/master/Global/Windows.gitignore
-
-# ----------------------------------------------------------------------------------------------
-
-# Windows image file caches
-
+# Windows
 Thumbs.db
-
-# Folder config file
-
 Desktop.ini
 
-# Vim taken from: https://github.com/github/gitignore/blob/master/Global/vim.gitignore
-
-# ----------------------------------------------------------------------------------------------
-
-._.sw[a-z]
-_.un~
+# Vim
+.*.sw[a-p]
+*.un~
 Session.vim
 
-# VSCode taken from: https://github.com/github/gitignore/blob/master/Global/VisualStudioCode.gitignore
-
-# ----------------------------------------------------------------------------------------------
-
-.vscode/_
+# VS Code: ignore local state but keep shareable workspace config
+.vscode/*
 !.vscode/settings.json
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
-_.code-workspace
-
-# Local History for Visual Studio Code
-
+*.code-workspace
 .history/
