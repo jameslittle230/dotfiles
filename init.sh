@@ -8,7 +8,7 @@ repo="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$repo"
 
 if ! command -v stow >/dev/null; then
-    echo "init.sh needs GNU stow: brew install stow (or run ./software.sh)" >&2
+    echo "init.sh needs GNU stow: brew install stow (or run brew bundle)" >&2
     exit 1
 fi
 

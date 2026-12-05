@@ -10,7 +10,8 @@ Ghostty, iTerm2 and Claude Code.
 
 1. Install [Homebrew](https://brew.sh).
 2. Clone this repo and `cd` into it.
-3. `./software.sh` to install CLI tools and apps.
+3. `brew bundle` to install CLI tools and apps from the `Brewfile`.
+   `brew bundle check --verbose` lists anything missing.
 4. `./init.sh` to symlink everything in `home/` into `~` (using GNU stow)
    and start fish. Pass `--no-shell` to skip starting fish. Any existing
    files it replaces are moved to `~/.dotfiles-backup/<timestamp>/`.

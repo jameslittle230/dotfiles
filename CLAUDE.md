@@ -41,4 +41,4 @@ Neovim's `init.lua` is shared with another dotfiles repo, so it must stay generi
 
 ## Adding new tools
 
-If asked to add a new CLI tool, also add it to `software.sh`, which installs packages via Homebrew.
+If asked to add a new CLI tool, also add it to `Brewfile` (installed with `brew bundle`). Keep the list alphabetical, and put macOS-only formulae, casks and taps inside the `if OS.mac?` block.
