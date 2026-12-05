@@ -30,7 +30,7 @@ vim.o.textwidth = 80 -- wrap text at 80 characters
 vim.o.colorcolumn = "+1" -- visual guide at textwidth+1
 vim.o.undofile = true -- persist undo history across sessions
 vim.o.winborder = "rounded"
-vim.o.foldcolumn = "1" -- show fold indicators in the sign column
+vim.o.foldcolumn = "1" -- show fold indicators in a column left of the numbers
 vim.o.foldlevel = 99 -- open all folds by default
 vim.o.foldlevelstart = 99 -- open all folds when opening a file
 
@@ -38,13 +38,12 @@ vim.o.foldlevelstart = 99 -- open all folds when opening a file
 vim.cmd("packadd nvim.difftool")
 vim.cmd("packadd nvim.undotree")
 
-local default_opts = { noremap = true, silent = true }
+-- opts may be a table or just a description string; mappings are always silent
 local function map(mode, l, r, opts)
-  opts = opts or default_opts
   if type(opts) == "string" then
     opts = { desc = opts }
   end
-  vim.keymap.set(mode, l, r, opts)
+  vim.keymap.set(mode, l, r, vim.tbl_extend("keep", opts or {}, { silent = true }))
 end
 
 map("i", "jk", "<Esc>") -- exit insert mode with jk
@@ -57,11 +56,6 @@ map("n", "<C-j>", "<C-w>j") -- move to split below
 map("n", "<C-k>", "<C-w>k") -- move to split above
 map("n", "<C-h>", "<C-w>h") -- move to split left
 map("n", "<C-l>", "<C-w>l") -- move to split right
-
-map("n", "<C-S-j>", "<cmd>resize +2<cr>", { desc = "Increase Window Height" })
-map("n", "<C-S-k>", "<cmd>resize -2<cr>", { desc = "Decrease Window Height" })
-map("n", "<C-S-h>", "<cmd>vertical resize -2<cr>", { desc = "Decrease Window Width" })
-map("n", "<C-S-l>", "<cmd>vertical resize +2<cr>", { desc = "Increase Window Width" })
 
 map("n", "[p", '<Cmd>exe "put! " . v:register<CR>', "Paste Above")
 map("n", "]p", '<Cmd>exe "put "  . v:register<CR>', "Paste Below")
@@ -155,7 +149,7 @@ local function treesitter_try_attach(buf, language)
     return
   end
   vim.treesitter.start(buf, language)
-  vim.bo.indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+  vim.bo[buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
 end
 
 local available_parsers = require("nvim-treesitter").get_available()
@@ -308,14 +302,15 @@ local function tso(key, query, desc)
 end
 tso("af", "@function.outer", "outer function")
 tso("if", "@function.inner", "inner function")
-tso("aa", "@assignment.outer", "outer assignment")
-tso("ia", "@assignment.inner", "inner assignment")
-tso("ab", "@block.outer", "outer block")
-tso("ib", "@block.inner", "inner block")
+-- keys chosen to leave the built-in ap/ip (paragraph) and ab/ib (parens) alone
+tso("aa", "@parameter.outer", "outer parameter (argument)")
+tso("ia", "@parameter.inner", "inner parameter (argument)")
+tso("a=", "@assignment.outer", "outer assignment")
+tso("i=", "@assignment.inner", "inner assignment")
+tso("ao", "@block.outer", "outer block")
+tso("io", "@block.inner", "inner block")
 tso("ac", "@comment.outer", "outer comment")
 tso("ic", "@comment.inner", "inner comment")
-tso("ap", "@parameter.outer", "outer parameter")
-tso("ip", "@parameter.inner", "inner parameter")
 
 -- key/value entries (JS/TS objects, JSON, YAML, TOML, Lua tables, Python dicts
 -- and kwargs) and JSX/HTML attributes, using the @entry/@key/@value captures in
@@ -381,14 +376,10 @@ for _, obj in ipairs({
 end
 require("treesitter-context").setup({ max_lines = 3, trim_scope = "outer" })
 
--- expand/shrink visual selection by one treesitter AST node (same engine behind the
--- builtin `an`/`in` textobjects, just bound to Tab for faster repeated presses)
-map("x", "<Tab>", function()
-  require("vim.treesitter._select").select_parent(vim.v.count1)
-end, "Expand selection by one AST node")
-map("x", "<S-Tab>", function()
-  require("vim.treesitter._select").select_child(vim.v.count1)
-end, "Shrink selection by one AST node")
+-- expand/shrink the visual selection by one syntax node: the built-in `an`/`in`
+-- (treesitter, or LSP selection ranges without a parser), on Tab for repeated presses
+map("x", "<Tab>", "an", { remap = true, desc = "Expand selection by one AST node" })
+map("x", "<S-Tab>", "in", { remap = true, desc = "Shrink selection by one AST node" })
 
 vim.pack.add({
   "https://github.com/saghen/blink.cmp",
@@ -403,9 +394,7 @@ require("blink.cmp").setup({
     keyword = { range = "full" },
     list = { selection = { preselect = false, auto_insert = true } },
     ghost_text = { enabled = true },
-    documentation = { window = { border = "single" } },
     menu = {
-      border = "single",
       draw = {
         columns = {
           { "kind_icon" },
@@ -580,8 +569,6 @@ require("which-key").setup({
     { ",g", group = "Git" },
     { ",l", group = "LSP" },
     { ",d", group = "Diagnostics" },
-    { ",dl", desc = "Toggle LSP lines" },
-    { ",D", group = "Debug" },
     { ",e", group = "Explorer" },
     { ",z", group = "vim.pack" },
   },
@@ -806,8 +793,8 @@ map("n", ",gd", "<Cmd>Gitsigns diffthis<CR>", "Diff this")
 map("n", ",gB", "<Cmd>Gitsigns blame_line full=true<CR>", "Blame line full")
 map("n", ",gt", "<Cmd>Gitsigns toggle_current_line_blame<CR>", "Toggle line blame")
 map("n", ",gx", "<Cmd>Gitsigns preview_hunk_inline<CR>", "Toggle deleted")
-map("n", "[g", "<Cmd>Gitsigns prev_hunk<CR>", "Previous hunk")
-map("n", "]g", "<Cmd>Gitsigns next_hunk<CR>", "Previous hunk")
+map("n", "[g", "<Cmd>Gitsigns nav_hunk prev<CR>", "Previous hunk")
+map("n", "]g", "<Cmd>Gitsigns nav_hunk next<CR>", "Next hunk")
 
 vim.pack.add({ "https://github.com/stevearc/conform.nvim" }, { confirm = false })
 require("conform").setup({
@@ -873,7 +860,7 @@ vim.pack.add({
 require("mason").setup()
 require("mason-lspconfig").setup()
 require("mason-tool-installer").setup({
-  ensure_installed = vim.list_extend(vim.tbl_keys(lsp_servers), { "js-debug-adapter" }),
+  ensure_installed = vim.tbl_keys(lsp_servers),
 })
 
 for server, config in pairs(lsp_servers) do
@@ -926,12 +913,10 @@ end, "Format file")
 map("n", ",lr", vim.lsp.buf.rename, "Rename symbol")
 map("n", ",la", vim.lsp.buf.code_action, "Code actions")
 map("n", ",dd", vim.diagnostic.open_float, "Show diagnostics")
-map("n", "K", vim.lsp.buf.hover, "Show hover information")
+-- Neovim's defaults already cover the rest: K (hover), grr (references),
+-- gri (implementation), grt (type definition), grn (rename), gra (code action)
 map("n", "gd", vim.lsp.buf.definition, "Go to definition")
-map("n", "gr", vim.lsp.buf.references, "Go to references")
 map("n", "gD", vim.lsp.buf.declaration, "Go to declaration")
-map("n", "gi", vim.lsp.buf.implementation, "Go to implementation")
-map("n", "gt", vim.lsp.buf.type_definition, "Go to type definition")
 
 vim.pack.add({
   "https://github.com/kevinhwang91/promise-async",
@@ -946,92 +931,31 @@ map("n", "zR", require("ufo").openAllFolds, "Open all folds")
 map("n", "zM", require("ufo").closeAllFolds, "Close all folds")
 vim.o.fillchars = "eob: ,fold: ,foldopen:,foldsep: ,foldinner: ,foldclose:"
 
-vim.pack.add({ "https://github.com/monaqa/dial.nvim" }, { confirm = false })
-local augend = require("dial.augend")
-require("dial.config").augends:register_group({
-  default = {
-    augend.integer.alias.decimal,
-    augend.integer.alias.hex,
-    augend.constant.alias.bool,
-    augend.constant.alias.Bool,
-  },
-})
-map("n", "<C-a>", "<Plug>(dial-increment)", "Increment")
-map("n", "<C-x>", "<Plug>(dial-decrement)", "Decrement")
-map("v", "<C-a>", "<Plug>(dial-increment)", "Increment")
-map("v", "<C-x>", "<Plug>(dial-decrement)", "Decrement")
-map("v", "g<C-a>", "<Plug>(dial-g-increment)", "Increment (sequential)")
-map("v", "g<C-x>", "<Plug>(dial-g-decrement)", "Decrement (sequential)")
-
-vim.pack.add({
-  "https://github.com/mfussenegger/nvim-dap",
-  "https://github.com/nvim-neotest/nvim-nio",
-  "https://github.com/rcarriga/nvim-dap-ui",
-}, { confirm = false })
-
-local dap = require("dap")
-local dapui = require("dapui")
-
-dapui.setup()
-
--- auto open/close UI with debug sessions
-dap.listeners.before.attach.dapui_config = function()
-  dapui.open()
-end
-dap.listeners.before.launch.dapui_config = function()
-  dapui.open()
-end
-dap.listeners.before.event_terminated.dapui_config = function()
-  dapui.close()
-end
-dap.listeners.before.event_exited.dapui_config = function()
-  dapui.close()
-end
-
--- arrow keys for stepping — only active while a debug session is running
-dap.listeners.after.event_initialized["dap_step_keymaps"] = function()
-  vim.keymap.set("n", "<Down>", dap.step_over, { desc = "Debug: Step over" })
-  vim.keymap.set("n", "<Right>", dap.step_into, { desc = "Debug: Step into" })
-  vim.keymap.set("n", "<Left>", dap.step_out, { desc = "Debug: Step out" })
-  vim.keymap.set("n", "<Up>", dap.restart_frame, { desc = "Debug: Restart frame" })
-end
-
-local function remove_step_keymaps()
-  pcall(vim.keymap.del, "n", "<Down>")
-  pcall(vim.keymap.del, "n", "<Right>")
-  pcall(vim.keymap.del, "n", "<Left>")
-  pcall(vim.keymap.del, "n", "<Up>")
-end
-
-dap.listeners.before.event_terminated["dap_step_keymaps"] = remove_step_keymaps
-dap.listeners.before.event_exited["dap_step_keymaps"] = remove_step_keymaps
-
-map("n", ",Dd", dap.continue, "Debug: Continue / Start")
-
--- ,D group: breakpoints, UI, REPL, eval
-map("n", ",Db", dap.toggle_breakpoint, "Toggle breakpoint")
-map("n", ",DB", function()
-  dap.set_breakpoint(vim.fn.input("Breakpoint condition: "))
-end, "Conditional breakpoint")
-map("n", ",Du", dapui.toggle, "Toggle DAP UI")
-map("n", ",Dr", dap.repl.toggle, "Toggle REPL")
-map("n", ",Dl", dap.run_last, "Run last")
-map({ "n", "v" }, ",De", dapui.eval, "Eval expression")
-
-dap.adapters["pwa-node"] = {
-  type = "server",
-  host = "localhost",
-  port = "${port}",
-  executable = {
-    command = "node",
-    args = {
-      vim.fn.stdpath("data") .. "/mason/packages/js-debug-adapter/js-debug/src/dapDebugServer.js",
-      "${port}",
-    },
-  },
-}
-
 map("n", ",zz", vim.pack.update, "Update plugins")
+
+-- vim.pack never deletes plugins on its own. Run this after removing a plugin
+-- from the vim.pack.add() calls: it deletes every installed plugin that this
+-- session didn't add, after asking.
+vim.api.nvim_create_user_command("PackClean", function()
+  local unused = vim.iter(vim.pack.get())
+    :filter(function(p)
+      return not p.active
+    end)
+    :map(function(p)
+      return p.spec.name
+    end)
+    :totable()
+  if #unused == 0 then
+    vim.notify("PackClean: no unused plugins")
+    return
+  end
+  local prompt = "Delete " .. #unused .. " unused plugin(s)?\n" .. table.concat(unused, "\n")
+  if vim.fn.confirm(prompt, "&Yes\n&No", 2) == 1 then
+    vim.pack.del(unused)
+    vim.notify("PackClean: deleted " .. table.concat(unused, ", "))
+  end
+end, { desc = "Delete installed plugins that init.lua no longer adds" })
+map("n", ",zc", "<Cmd>PackClean<CR>", "Clean unused plugins")
 
 if platform.setup then
   platform.setup()
