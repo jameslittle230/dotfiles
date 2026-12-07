@@ -1,12 +1,5 @@
-# Ghostty config mirroring the iTerm2 "Default" profile
-# (source: ~/Code/dotfiles/iterm2/com.googlecode.iterm2.plist)
-# Synced to ~/.config/ghostty by init.sh. Reload with Cmd+Shift+, — run `ghostty +show-config --default --docs` for all options.
-
-# --- Font -------------------------------------------------------------------
-# iTerm: BerkeleyMonoNF 14, ligatures on, bold + italic fonts enabled
 font-family = BerkeleyMono Nerd Font
 font-size = 14
-# Tighten horizontal tracking slightly
 adjust-cell-width = -3%
 
 # --- Colors (iTerm "One Dark" preset) ---------------------------------------
@@ -33,11 +26,8 @@ palette = 15=#abb2bf
 selection-background = #323844
 selection-foreground = #abb2bf
 
-# iTerm: "Use bright colors for bold text"
 bold-color = bright
-# iTerm: faint text alpha ~0.6
 faint-opacity = 0.6
-# iTerm: minimum contrast ~0.5 (iTerm uses 0–1; Ghostty uses a 1–21 contrast ratio)
 minimum-contrast = 3
 
 # --- Cursor -----------------------------------------------------------------
@@ -49,22 +39,18 @@ cursor-color = #abb2bf
 cursor-text = #21252b
 
 # --- Window -----------------------------------------------------------------
-# iTerm: 80x25, opaque (transparency 0), "Compact" tab style
 background-opacity = 1
 window-padding-x = 5
 window-padding-y = 2
 window-padding-balance = true
-# iTerm: split-pane dimming ~7%
 unfocused-split-opacity = 0.93
 
 # --- Behavior ---------------------------------------------------------------
 command = /opt/homebrew/bin/fish
 working-directory = home
 scrollback-limit-lines = unlimited
-# iTerm: visual bell, no sound
+confirm-close-surface = false
 bell-features = no-system,no-audio,attention,title,border
-# iTerm: apps may access the clipboard
 clipboard-read = allow
 clipboard-write = allow
-# iTerm: Option keys send normal characters (not Meta/Esc+)
 macos-option-as-alt = false

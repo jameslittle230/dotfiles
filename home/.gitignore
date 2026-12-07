@@ -23,3 +23,5 @@ Session.vim
 !.vscode/extensions.json
 *.code-workspace
 .history/
+
+**/.claude/settings.local.json
