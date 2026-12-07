@@ -218,6 +218,13 @@ require("fzf-lua").setup({
       require("mini.files").close()
     end,
   },
+  actions = {
+    files = {
+      true, -- keep the default file actions
+      ["ctrl-q"] = require("fzf-lua.actions").file_sel_to_qf, -- send selected files to quickfix
+      ["alt-q"] = false,
+    },
+  },
   files = { hidden = true },
   grep = {
     hidden = true,
@@ -539,6 +546,12 @@ map("n", ",gh", "<Cmd>DiffviewFileHistory %<CR>", "File history")
 map("x", ",gh", ":DiffviewFileHistory<CR>", "Line range history")
 map("n", ",gw", "<Cmd>DiffviewOpen<CR>", "Review uncommitted changes")
 map("n", ",go", "<Cmd>FzfLua git_branches<CR>", "Switch branch")
+map("n", ",gf", function()
+  require("jil.review").find_changed_files()
+end, "Find files changed on branch")
+map("n", ",gM", function()
+  require("jil.review").toggle_signs()
+end, "Toggle signs for whole branch")
 
 vim.pack.add({ "https://github.com/stevearc/conform.nvim" }, { confirm = false })
 local formatters_by_ft = {

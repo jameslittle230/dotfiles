@@ -29,6 +29,8 @@ config, and `,` is the leader key.
 | `,gw` | Your own uncommitted changes, so you can review them before you commit |
 | `,gh` | History of the current file. In visual mode: history of just the selected lines |
 | `,go` | Pick a branch and switch to it |
+| `,gf` | Fuzzy-find among the files the branch changes. `ctrl-q` sends the marked files to the quickfix list |
+| `,gM` | Toggle the git signs, and `]g` / `[g`, between uncommitted changes and everything the branch changes |
 
 Arguments to `:Review` and `:ReviewCommits` tab-complete branch names.
 

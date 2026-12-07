@@ -41,6 +41,40 @@ function M.commits(base, head)
   vim.cmd(("DiffviewFileHistory --range=%s..%s --reverse"):format(base, head or "HEAD"))
 end
 
+-- The commit where the current branch left base (default: origin's main
+-- branch), or nil with a warning if there is none.
+function M.merge_base(base)
+  local commit = git({ "merge-base", base or M.default_base(), "HEAD" })
+  if not commit then
+    vim.notify("No merge base to compare against", vim.log.levels.WARN)
+  end
+  return commit
+end
+
+-- Files the branch changes since it left base, in the fzf-lua picker.
+function M.find_changed_files()
+  local base = M.merge_base()
+  if base then
+    require("fzf-lua").git_diff({ ref = base })
+  end
+end
+
+-- Switch gitsigns (signs, ]g and [g, ,gp) between showing uncommitted changes
+-- and everything the branch changes since it left the default branch.
+local signs_on_branch = false
+function M.toggle_signs()
+  local base
+  if not signs_on_branch then
+    base = M.merge_base()
+    if not base then
+      return
+    end
+  end
+  signs_on_branch = not signs_on_branch
+  require("gitsigns").change_base(base, true)
+  vim.notify(signs_on_branch and "Git signs: whole branch" or "Git signs: uncommitted")
+end
+
 -- Completion for branch/ref arguments.
 function M.complete_refs(arglead)
   local refs = git({ "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads", "refs/remotes" }) or ""
