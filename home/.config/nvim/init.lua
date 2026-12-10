@@ -10,15 +10,15 @@ local platform = require("platform")
 vim.g.mapleader = "," -- set leader key to comma
 vim.g.maplocalleader = "," -- set local leader key to comma
 
-vim.g.loaded_netrw = 1 -- disable built-in file explorer netrw
-vim.g.loaded_netrwPlugin = 1 -- disable netrw plugin
+vim.g.loaded_netrw = 1 -- keep the legacy netrw file explorer from loading
+vim.g.loaded_netrwPlugin = 1
 vim.o.breakindent = true -- wrapped lines continue visually indented
 vim.o.clipboard = "unnamedplus" -- use system clipboard for yank/paste
 vim.o.expandtab = true -- insert spaces instead of tabs
 vim.o.ignorecase = true -- ignore case when searching
 vim.o.inccommand = "split" -- preview substitutions live in a split
 vim.o.list = true -- show invisible characters
-vim.opt.listchars = { tab = "  ", trail = "·", nbsp = "␣" } -- symbols for invisible characters
+vim.o.listchars = { tab = "  ", trail = "·", nbsp = "␣" } -- symbols for invisible characters
 vim.o.mouse = "a" -- enable mouse support in all modes
 vim.o.number = true -- show absolute line numbers
 vim.o.relativenumber = true -- show relative line numbers
@@ -40,9 +40,9 @@ vim.o.foldlevelstart = 99 -- open all folds when opening a file
 -- folds come from Tree-sitter (no folds without a parser); the LspAttach
 -- autocmd switches to the language server's folds where it has them
 vim.o.foldmethod = "expr"
-vim.o.foldexpr = "v:lua.vim.treesitter.foldexpr()"
+vim.o.foldexpr = vim.treesitter.foldexpr
 vim.o.foldtext = "" -- show the fold's first line, syntax highlighted
-vim.o.fillchars = "eob: ,fold: ,foldopen:,foldsep: ,foldinner: ,foldclose:"
+vim.o.fillchars = { eob = " ", fold = " ", foldopen = "", foldsep = " ", foldinner = " ", foldclose = "" }
 
 -- optional plugins that ship with Neovim
 vim.cmd("packadd nvim.difftool")
@@ -95,7 +95,12 @@ map("n", ",bo", function()
   require("jil.bufdelete").delete_others()
 end, "Delete other buffers")
 
-map("n", "<Esc>", "<Cmd>noh<CR>", { desc = "Clear search highlight" })
+-- <C-l> moves between splits (above), so <Esc> also does the part of the
+-- default CTRL-L that matters: clearing multicursors (placed with Q, zq)
+map("n", "<Esc>", function()
+  vim.cmd.nohlsearch()
+  vim.api.nvim_buf_clear_namespace(0, vim.api.nvim_create_namespace("nvim.multicursor"), 0, -1)
+end, "Clear search highlight and multicursors")
 
 local startup_dir = require("jil.startup").dir
 
@@ -169,11 +174,9 @@ for _, obj in ipairs({
   { "v", "value.outer", "value" },
   { "e", "entry.outer", "key/value entry" },
 }) do
-  for _, prefix in ipairs({ "a", "i" }) do
-    map({ "x", "o" }, prefix .. obj[1], function()
-      select_entry_part(obj[2])
-    end, obj[3])
-  end
+  map({ "x", "o" }, { "a" .. obj[1], "i" .. obj[1] }, function()
+    select_entry_part(obj[2])
+  end, obj[3])
 end
 require("treesitter-context").setup({ max_lines = 3, trim_scope = "outer" })
 
@@ -231,6 +234,9 @@ require("fzf-lua").setup({
     rg_opts = "--column --line-number --no-heading --color=always --smart-case --max-columns=4096 -g '!.git' -e",
   },
 })
+-- vim.ui.select() opens in fzf-lua: LSP code actions, and the built-in menus
+-- that use it (z= spelling suggestions, :tselect, :recover, :browse oldfiles)
+require("fzf-lua").register_ui_select()
 
 map("n", ",s", "<Cmd>FzfLua builtin<CR>", "FzfLua")
 map("n", ",sf", "<Cmd>FzfLua files<CR>", "Find files")
@@ -329,20 +335,22 @@ vim.pack.add({
   "https://github.com/akinsho/git-conflict.nvim",
 }, { confirm = false })
 
--- keep non-file buffers (directories, quickfix) out of the tabline
+-- keep non-file buffers (directory listings, quickfix) out of the tabline
 autocmd("FileType", {
   pattern = "qf",
   callback = function(args)
     vim.bo[args.buf].buflisted = false
   end,
 })
-autocmd({ "BufAdd", "BufEnter" }, {
-  callback = function(args)
-    if vim.fn.isdirectory(vim.api.nvim_buf_get_name(args.buf)) == 1 then
-      vim.bo[args.buf].buflisted = false
-    end
-  end,
-})
+-- The directory browser lists its buffer when it renders (after FileType), and
+-- :edit lists it again on every return, so unlist it after both
+local function unlist_directory()
+  if vim.bo.filetype == "directory" then
+    vim.bo.buflisted = false
+  end
+end
+autocmd("User", { pattern = "DirReadPost", callback = unlist_directory })
+autocmd("BufEnter", { callback = unlist_directory })
 
 require("mini.tabline").setup()
 require("mini.splitjoin").setup()
@@ -476,9 +484,10 @@ autocmd("FileType", {
   end,
 })
 
-autocmd("TextYankPost", {
+-- briefly highlight yanked and pasted text
+autocmd({ "TextYankPost", "TextPutPost" }, {
   callback = function()
-    vim.hl.on_yank()
+    vim.hl.hl_op()
   end,
 })
 
@@ -500,7 +509,7 @@ autocmd("LspAttach", {
     local client = vim.lsp.get_client_by_id(args.data.client_id)
     if client and client:supports_method("textDocument/foldingRange") then
       for _, win in ipairs(vim.fn.win_findbuf(args.buf)) do
-        vim.wo[win][0].foldexpr = "v:lua.vim.lsp.foldexpr()"
+        vim.wo[win][0].foldexpr = vim.lsp.foldexpr
       end
     end
   end,
@@ -641,7 +650,7 @@ map("n", "gd", "<Cmd>FzfLua lsp_definitions<CR>", "Go to definition")
 map("n", "gD", vim.lsp.buf.declaration, "Go to declaration")
 
 map("n", ",zz", vim.pack.update, "Update plugins")
-map("n", ",zc", "<Cmd>PackClean<CR>", "Clean unused plugins")
+map("n", ",zc", "<Cmd>packdel ++all<CR>", "Delete unused plugins")
 
 -- On startup, notify if ,zz or ,zc has anything to do.
 require("jil.pack_status").setup()

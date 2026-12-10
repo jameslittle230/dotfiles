@@ -8,7 +8,7 @@ local function attach(buf, language)
     return false
   end
   vim.treesitter.start(buf, language)
-  vim.bo[buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+  vim.bo[buf].indentexpr = require("nvim-treesitter").indentexpr
   return true
 end
 

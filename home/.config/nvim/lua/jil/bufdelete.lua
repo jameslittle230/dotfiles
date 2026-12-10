@@ -40,7 +40,7 @@ function M.delete_others()
   local current = vim.api.nvim_get_current_buf()
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
     if buf ~= current and vim.bo[buf].buflisted and not vim.bo[buf].modified then
-      vim.api.nvim_buf_delete(buf, {})
+      vim.api.nvim_buf_delete(buf)
     end
   end
 end

@@ -106,8 +106,8 @@ end
 function M.attach(buf)
   mdx_mask_spell(buf)
   vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI" }, {
-    buffer = buf,
-    group = vim.api.nvim_create_augroup("mdx_nospell_" .. buf, {}),
+    buf = buf,
+    group = vim.api.nvim_create_augroup("mdx_nospell_" .. buf),
     callback = function()
       mdx_mask_spell(buf)
     end,

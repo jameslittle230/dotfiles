@@ -10,7 +10,8 @@ local M = {}
 local fetch_interval = 24 * 60 * 60 -- seconds between background fetches
 local stamp_path = vim.fn.stdpath("state") .. "/pack-status-fetched"
 
--- Names of installed plugins that this session didn't vim.pack.add().
+-- Names of installed plugins that this session didn't vim.pack.add(), which
+-- ,zc (:packdel ++all) deletes.
 function M.unused(plugins)
   return vim
     .iter(plugins or vim.pack.get(nil, { info = false }))
@@ -95,7 +96,7 @@ end
 
 function M.check()
   local all = vim.pack.get(nil, { info = false })
-  local unused = #M.unused(all)
+  local unused = M.unused(all)
   local plugins = vim
     .iter(all)
     :filter(function(p)
@@ -113,8 +114,10 @@ function M.check()
       local names = #outdated <= 3 and " (" .. table.concat(outdated, ", ") .. ")" or ""
       table.insert(parts, ("%d plugin update(s)%s: run ,zz"):format(#outdated, names))
     end
-    if unused > 0 then
-      table.insert(parts, ("%d unused plugin(s): run ,zc"):format(unused))
+    if #unused > 0 then
+      -- named in full: ,zc (:packdel ++all) deletes them without asking
+      table.sort(unused)
+      table.insert(parts, ("%d unused plugin(s) (%s): run ,zc"):format(#unused, table.concat(unused, ", ")))
     end
     if #parts > 0 then
       vim.schedule(function()

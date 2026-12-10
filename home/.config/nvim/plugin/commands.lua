@@ -39,22 +39,6 @@ end, {
   desc = "Re-enable autoformat-on-save",
 })
 
--- vim.pack never deletes plugins on its own. Run this after removing a plugin
--- from the vim.pack.add() calls: it deletes every installed plugin that this
--- session didn't add, after asking.
-vim.api.nvim_create_user_command("PackClean", function()
-  local unused = require("jil.pack_status").unused()
-  if #unused == 0 then
-    vim.notify("PackClean: no unused plugins")
-    return
-  end
-  local prompt = "Delete " .. #unused .. " unused plugin(s)?\n" .. table.concat(unused, "\n")
-  if vim.fn.confirm(prompt, "&Yes\n&No", 2) == 1 then
-    vim.pack.del(unused)
-    vim.notify("PackClean: deleted " .. table.concat(unused, ", "))
-  end
-end, { desc = "Delete installed plugins that init.lua no longer adds" })
-
 -- :Review [base] [head] diffs a branch against where it left base (default:
 -- origin's main branch); :ReviewCommits [base] [head] walks its commits.
 for name, fn in pairs({ Review = "open", ReviewCommits = "commits" }) do
